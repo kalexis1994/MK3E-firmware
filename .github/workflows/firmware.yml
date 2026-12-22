@@ -35,6 +35,7 @@ jobs:
           set -eu
           cargo test --locked
           cargo run --locked
+          cp LICENSE dist/LICENSE
           cd dist
           sha256sum --check ../release.sha256
           sha256sum --check SHA256SUMS
@@ -44,6 +45,7 @@ jobs:
           path: |
             dist/*.kle3
             dist/SHA256SUMS
+            dist/LICENSE
           if-no-files-found: error
           retention-days: 14
 
@@ -66,13 +68,16 @@ jobs:
           sha256sum --check SHA256SUMS
           package="RackForge-61-DMA-${GITHUB_REF_NAME#v}.kle3"
           test -f "$package"
+          test -s LICENSE
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --prerelease --title "RackForge SMALL $GITHUB_REF_NAME · KeyLab Essential 61 mk3" \
-            --notes-file - "$package" SHA256SUMS <<'NOTES'
+            --notes-file - "$package" SHA256SUMS LICENSE <<'NOTES'
           **Experimental firmware for in-house tests on a dedicated Arturia KeyLab Essential 61 mk3 only.**
           Replaces the stock application. Other models are unsupported. Back up user programs and have the official recovery package available. Installation can leave the keyboard unusable and recovery is not guaranteed.
 
           The USB application uses [1209:0001](https://pid.codes/1209/0001/), a shared, non-unique private test ID. Do not distribute, sell or manufacture devices with this ID. Do not use on production equipment.
 
           Download the .kle3 and SHA256SUMS assets. Verify the digest before use. The source archives are not firmware packages. RackForge Desktop and the matching controller provide the SMALL interface over USB.
+
+          Licensed under GPL-3.0-only, without warranty. See the attached LICENSE and the corresponding source archives for this release.
           NOTES

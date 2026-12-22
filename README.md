@@ -59,7 +59,13 @@ in Git. Do not silently replace an existing release.
 
 Pushes to main, pull requests and manual runs verify the build. Pushing a
 new tag matching the Cargo version (for example `v0.0.17`) also publishes
-a GitHub pre-release with the verified .kle3 and SHA256SUMS. Only the tag
+a GitHub pre-release with the verified .kle3, SHA256SUMS and LICENSE. Only the tag
 job can write releases. A normal push or manual run cannot publish one.
 
 Firmware sources extracted from [the original lab revision](https://github.com/kalexis1994/MK3E-emulator/tree/fab2c4db13f94f45dd111dc4acef943e7f923b8e).
+
+## License
+
+This project's original code is licensed under the [GNU General Public
+License, version 3 only](LICENSE) (`GPL-3.0-only`). Third-party dependencies
+retain their respective licenses. This project is distributed without warranty.
