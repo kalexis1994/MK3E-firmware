@@ -1,0 +1,78 @@
+name: Firmware
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check tag and install the pinned cross compiler
+        run: |
+          set -eu
+          version=$(python -c "import tomllib; print(tomllib.load(open('Cargo.toml','rb'))['package']['version'])")
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected v$version for this source revision"
+            exit 1
+          fi
+          rustup show active-toolchain
+          rustc -Vv
+      - name: Test ARM image, build package and verify approved digest
+        run: |
+          set -eu
+          cargo test --locked
+          cargo run --locked
+          cd dist
+          sha256sum --check ../release.sha256
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: firmware
+          path: |
+            dist/*.kle3
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: firmware
+      - name: Publish the tested package for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum --check SHA256SUMS
+          package="RackForge-61-DMA-${GITHUB_REF_NAME#v}.kle3"
+          test -f "$package"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --title "RackForge SMALL $GITHUB_REF_NAME · KeyLab Essential 61 mk3" \
+            --notes-file - "$package" SHA256SUMS <<'NOTES'
+          **Experimental firmware for in-house tests on a dedicated Arturia KeyLab Essential 61 mk3 only.**
+          Replaces the stock application. Other models are unsupported. Back up user programs and have the official recovery package available. Installation can leave the keyboard unusable and recovery is not guaranteed.
+
+          The USB application uses [1209:0001](https://pid.codes/1209/0001/), a shared, non-unique private test ID. Do not distribute, sell or manufacture devices with this ID. Do not use on production equipment.
+
+          Download the .kle3 and SHA256SUMS assets. Verify the digest before use. The source archives are not firmware packages. RackForge Desktop and the matching controller provide the SMALL interface over USB.
+          NOTES
